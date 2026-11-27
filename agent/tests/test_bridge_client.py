@@ -101,8 +101,8 @@ async def test_health(app) -> None:
 
 
 async def test_unreachable_bridge() -> None:
-    # Point to a path that doesn't exist.
-    c = BridgeClient(socket_path="/tmp/does-not-exist.sock", timeout=1.0)
+    # Point to an address nothing is listening on.
+    c = BridgeClient(base_url="http://127.0.0.1:19999", timeout=1.0)
     with pytest.raises(BridgeUnavailable):
         await c.health()
     await c.close()

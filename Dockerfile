@@ -10,8 +10,10 @@ RUN groupadd --system --gid ${AGENT_GID} agent \
 WORKDIR /app
 
 # Minimal system deps. No build-essential in the final image.
+# git is needed by the project work_loop to inspect/apply diffs inside
+# project directories (project_work heartbeat task).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tini \
+ && apt-get install -y --no-install-recommends tini git \
  && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first for caching.

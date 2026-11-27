@@ -1,9 +1,18 @@
-"""Client that reaches the host bridge over a Unix socket."""
+"""Client that reaches the host bridge over HTTP (TCP proxy via socat).
+
+Transport was previously a Unix socket bind-mount. OrbStack does not forward
+Unix socket connections across the macOS→Linux VM boundary, so we switched to
+two socat TCP forwarders:
+  - 127.0.0.1:7888 -> /tmp/claude-bridge.sock  (host-side testing, loopback-only)
+  - 0.0.0.0:7889   -> /tmp/claude-bridge.sock  (Docker-facing, all interfaces)
+Inside the container the bridge is reached via http://host.docker.internal:7889
+(set via BRIDGE_URL env var in docker-compose.yml). host.docker.internal resolves
+to OrbStack's virtual host-gateway IP (0.250.250.254).
+"""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 import httpx
 
@@ -24,13 +33,10 @@ class BridgeUnavailable(Exception):
 class BridgeClient:
     """All Claude calls from the container go through this."""
 
-    def __init__(self, socket_path: str | Path | None = None, timeout: float = 180.0) -> None:
-        sock = str(socket_path or os.environ.get("BRIDGE_SOCKET", "/run/claude-bridge.sock"))
-        self._socket = sock
-        transport = httpx.AsyncHTTPTransport(uds=sock)
-        self._client = httpx.AsyncClient(
-            transport=transport, base_url="http://bridge", timeout=timeout
-        )
+    def __init__(self, base_url: str | None = None, timeout: float = 180.0) -> None:
+        url = base_url or os.environ.get("BRIDGE_URL", "http://host.docker.internal:7888")
+        self._base_url = url
+        self._client = httpx.AsyncClient(base_url=url, timeout=timeout)
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -116,6 +122,13 @@ class BridgeClient:
         return bool(r.json()["approved"])
 
     async def inbox(self, timeout: float = 25.0) -> dict | None:
-        r = await self._client.get("/v1/inbox", params={"timeout": timeout}, timeout=timeout + 10)
+        try:
+            r = await self._client.get("/v1/inbox", params={"timeout": timeout}, timeout=timeout + 10)
+        except httpx.HTTPError as e:
+            raise BridgeUnavailable(f"bridge unreachable: {e}") from e
+        # 503 means bridge is up but the inbox gateway (Telegram) is unavailable.
+        # Treat as "no message" so the caller can retry rather than crash.
+        if r.status_code == 503:
+            return None
         r.raise_for_status()
         return r.json().get("msg")

@@ -71,7 +71,11 @@ class ApproveResponse(BaseModel):
 
 
 class NotifyBody(BaseModel):
-    text: str = Field(..., min_length=1, max_length=4000)
+    # Cap raised from 4000 → 100000 so the agent can deliver long replies and
+    # multi-paragraph briefings; the Telegram gateway splits into 4000-char
+    # chunks on the wire. Anything beyond 100k is almost certainly a runaway
+    # and should be truncated upstream.
+    text: str = Field(..., min_length=1, max_length=100000)
 
 
 class BudgetResponse(BaseModel):
@@ -199,6 +203,7 @@ def build_app(config: cfg.BridgeConfig | None = None) -> FastAPI:
             container_system=body.system,
             requested_tools=body.tools,
             is_autonomous=is_autonomous,
+            task_id=body.task_id,
         )
         if not decision.allowed:
             await s.audit.write(

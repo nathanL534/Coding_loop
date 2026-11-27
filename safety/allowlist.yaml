@@ -9,6 +9,7 @@ auto_approved:
   - task_queue.*
   - research.web_fetch              # GET only, allowlist domains
   - research.synthesize
+  - research.web_search             # used by heartbeat ai_scan digest
   - calendar.read
   - git.commit                      # to evolve/* branches only
   - git.read

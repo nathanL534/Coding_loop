@@ -1,9 +1,9 @@
 # Bridge-enforced. Container cannot override.
 
-daily_usd_cap: 2.00
-per_wake_usd_cap: 0.50
-per_request_usd_cap: 0.15
-per_request_timeout_seconds: 120
+daily_usd_cap: 10.00
+per_wake_usd_cap: 5.00
+per_request_usd_cap: 0.50
+per_request_timeout_seconds: 360
 
 rate_limits:
   requests_per_hour: 60

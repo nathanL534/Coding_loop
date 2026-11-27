@@ -1,0 +1,21 @@
+# Copy this file to profile.yaml and fill in your details.
+# profile.yaml is gitignored — the agent reads it from /app/profile.yaml inside the container.
+# Mount it read-only: - ./agent/profile.yaml:/app/profile.yaml:ro
+# On first container start (empty DB), bootstrap_l2 seeds these into L2 memory.
+
+name: Nathan
+role: technical founder
+timezone: America/New_York
+location: New York
+
+preferences:
+  - concise replies
+  - warm tone
+  - never read URLs or long code aloud on phone calls
+  - prefer bullet points over paragraphs for lists
+
+# Add anything the agent should always remember about you:
+# skills:
+#   - Python, TypeScript, infrastructure, ML systems
+# working_hours: 9am–11pm America/New_York
+# communication_style: direct; short messages preferred on phone; longer on desktop

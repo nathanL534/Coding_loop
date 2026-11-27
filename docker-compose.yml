@@ -1,5 +1,21 @@
 # Hardened container spec.
-# On macOS: socket path is /tmp/claude-bridge.sock (see claude-bridge/config.example.toml).
+#
+# Bridge access: socat TCP proxy on host port 7889 (all interfaces) forwarding to
+#   /tmp/claude-bridge.sock. Container reaches it via host.docker.internal:7889.
+#   socat plist: com.nathan.claude-bridge-socat-docker.plist (0.0.0.0:7889)
+#
+# Network: user-defined bridge (NOT internal) so host.docker.internal is reachable
+#   via OrbStack's 0.250.250.254 virtual host-gateway IP.
+#
+# SECURITY NOTE: Container has internet access on this network (no NAT block).
+#   Key invariants that prevent abuse:
+#   - No Anthropic API keys in container (invariant #1) — cannot bypass bridge to call Claude
+#   - No Telegram token in container (invariant #6) — cannot send unauthorized messages
+#   - Bridge policy/budget/audit apply to ALL bridge calls regardless of transport
+#   Recommended mitigation (requires sudo): pf rule blocking 7889 from non-loopback
+#   and blocking container subnet from internet egress. See docs/bridge-tcp-security-review.md.
+#
+# See docs/bridge-tcp-security-review.md for the full threat-model analysis.
 
 services:
   agent:
@@ -25,18 +41,30 @@ services:
     cpus: "1.5"
     user: "10001:10001"
 
+    # host.docker.internal resolves to OrbStack's 0.250.250.254 virtual host-gateway IP.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     environment:
       AGENT_MODE: listen
-      BRIDGE_SOCKET: /run/claude-bridge.sock
+      # socat on host 0.0.0.0:7889 forwards to /tmp/claude-bridge.sock.
+      BRIDGE_URL: "http://host.docker.internal:7889"
       AGENT_STATE: /data/state.json
+      # Container root FS is read-only — point SQLite issue board at the
+      # writable /data volume instead of the default ~/.coding-loop/.
+      ISSUE_BOARD_SQLITE_PATH: /data/coding-loop/issues.db
       TZ: America/New_York
 
     volumes:
       # Host -> container, read-only. Safety files immutable from container's POV.
       - ./safety:/safety:ro
       - ./safety/goals.md:/goals.md:ro
-      # Bridge socket (host). On macOS Orbstack/Docker, ensure the host-side socket exists first.
-      - /tmp/claude-bridge.sock:/run/claude-bridge.sock
+      # User profile: copy agent/profile.yaml.example -> agent/profile.yaml and fill in.
+      - ./agent/profile.yaml:/app/profile.yaml:ro
+      # Projects workspace — RW so the work loop can read thesis.md / NORTH_STAR.md
+      # and update .agent-state.json + registry.json. The actual code edits
+      # happen on the host via `claude -p --add-dir <Coding_loop>`, not in here.
+      - ./projects:/projects
       # Mutable data: memory DB, state.json, evolver checkout.
       - agent-data:/data
       - agent-memory:/memory
@@ -44,10 +72,14 @@ services:
     tmpfs:
       - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
 
-    # Network isolation: block direct internet, allow only the egress proxy (optional).
-    # For Phase 1 we keep bridge+telegram paths on the host, so the container does not
-    # need external network at all — the socket is the only route.
-    network_mode: none
+    # User-defined bridge (not internal) so host.docker.internal (0.250.250.254) is routable.
+    # Container is isolated from other containers on default bridge and has no shared networks.
+    networks:
+      - agent-net
+
+networks:
+  agent-net:
+    driver: bridge
 
 volumes:
   agent-data:

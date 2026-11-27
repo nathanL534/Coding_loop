@@ -43,6 +43,9 @@ secrets/
 config.toml
 config.local.*
 
+# Agent profile (contains personal info; example file is tracked)
+agent/profile.yaml
+
 # IDE
 .vscode/
 .idea/
@@ -51,3 +54,6 @@ config.local.*
 
 # Docker
 .dockerignore.bak
+
+# Autonomous projects workspace (each project is its own independent git repo)
+projects/

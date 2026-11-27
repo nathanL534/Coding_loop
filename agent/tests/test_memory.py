@@ -221,3 +221,90 @@ def test_untrusted_content_cannot_close_wrapper_tag(store: MemoryStore) -> None:
     # The literal close tag from the content should be escaped; only one real
     # closing tag at the end of the wrapper.
     assert bundle.user_context.count("</untrusted>") == 1
+
+
+# ---------------------------------------------------------------------------
+# recent_turns: always include last N L4 entries regardless of FTS match
+# ---------------------------------------------------------------------------
+
+def test_recent_turns_included_regardless_of_fts_match(store: MemoryStore) -> None:
+    """Seed 6 L4 entries for one chat; query with unrelated keywords.
+    Assert the 5 most recent come back via recent_turns, and that
+    build_prompt includes them in user_context under <recent_conversation>.
+    """
+    import time as _time
+
+    from agent.memory.retrieval import MemoryRetriever
+
+    chat_id = "chat42"
+    base_ts = 1_700_000_000.0
+
+    # Insert 6 entries, oldest first, with content totally unrelated to query.
+    for i in range(6):
+        store.put(
+            layer=Layer.L4,
+            trust=TrustLevel.USER,
+            key=f"tg-{chat_id}-user-{int(base_ts) + i}",
+            content=f"zebra penguin conversation turn {i}",
+            source=f"telegram:{chat_id}",
+            tags=(f"chat:{chat_id}", "role:user"),
+        )
+        # Ensure distinct created_ts so ORDER BY created_ts DESC is deterministic.
+        _time.sleep(0.002)
+
+    r = MemoryRetriever(store)
+
+    # recent_turns should return 5 entries (most recent), not 6.
+    recent = r.recent_turns(chat_id, limit=5)
+    assert len(recent) == 5, f"expected 5, got {len(recent)}"
+
+    # They should be the 5 newest (turns 1-5, not turn 0).
+    keys = [e.key for e in recent]
+    oldest_key = f"tg-{chat_id}-user-{int(base_ts)}"
+    assert oldest_key not in keys, "oldest entry should not appear in top-5"
+
+    # build_prompt with a completely unrelated query should still inject recent turns.
+    bundle = r.build_prompt("completely unrelated xyzzy query", chat_id=chat_id, max_entries_per_layer=5)
+    assert "<recent_conversation>" in bundle.user_context, (
+        "expected <recent_conversation> block in user_context when recent turns exist"
+    )
+    # Content from recent turns should appear in user_context.
+    assert "zebra penguin" in bundle.user_context
+
+
+def test_build_prompt_no_chat_id_skips_recent_turns(store: MemoryStore) -> None:
+    """When chat_id is not passed, recent_turns fallback is a no-op."""
+    from agent.memory.retrieval import MemoryRetriever
+
+    store.put(
+        layer=Layer.L4,
+        trust=TrustLevel.USER,
+        key="tg-chat99-user-1700000000",
+        content="some turn content",
+        source="telegram:chat99",
+        tags=("chat:chat99",),
+    )
+    r = MemoryRetriever(store)
+    bundle = r.build_prompt("unrelated xyzzy query")  # no chat_id
+    assert "<recent_conversation>" not in bundle.user_context
+
+
+def test_recent_turns_deduped_with_fts_hits(store: MemoryStore) -> None:
+    """When a recent turn also matches FTS, it should appear only once."""
+    from agent.memory.retrieval import MemoryRetriever
+
+    chat_id = "dedup99"
+    store.put(
+        layer=Layer.L4,
+        trust=TrustLevel.USER,
+        key=f"tg-{chat_id}-user-1700000001",
+        content="thermodynamics lecture recap",
+        source=f"telegram:{chat_id}",
+        tags=(f"chat:{chat_id}", "role:user"),
+    )
+    r = MemoryRetriever(store)
+    # Query matches the stored content via FTS AND the entry is in recent turns.
+    bundle = r.build_prompt("thermodynamics", chat_id=chat_id, max_entries_per_layer=5)
+    # Should appear exactly once (dedup by key).
+    all_text = "\n".join(bundle.system_segments) + bundle.user_context
+    assert all_text.count("thermodynamics lecture recap") == 1

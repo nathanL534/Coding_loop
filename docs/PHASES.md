@@ -22,13 +22,14 @@ Each phase has explicit exit criteria and tests. Do not advance until criteria m
 
 ## Phase 2 — It remembers me
 
-- [ ] Memory store (SQLite + FTS5) with L0–L4 layers
-- [ ] Bootstrap script for L2 (profile intake)
-- [ ] Trust-level tagging on every memory entry
-- [ ] Memory retrieval: router (L1) → targeted lookup
+- [x] Memory store (SQLite + FTS5) with L0–L4 layers
+- [x] Bootstrap script for L2 (profile intake) — `bootstrap_l2()` + `profile.yaml.example`
+- [x] Trust-level tagging on every memory entry — enforced in `store.put()` and `retrieval.py`
+- [x] Memory retrieval wired into listen loop — `MemoryRetriever.build_prompt()` called per message; L2+L4 retrieved; system= passed to bridge
+- [ ] Memory retrieval: router (L1) → targeted lookup — L1 index not yet implemented
 - [ ] Research skill (web fetch + synthesize)
-- [ ] Prompt-injection defense: untrusted-source content never enters system prompt
-- [ ] Tests: memory CRUD, trust-level enforcement, retrieval correctness
+- [x] Prompt-injection defense: untrusted-source content never enters system prompt — enforced in `retrieval.py` + tested
+- [x] Tests: memory CRUD, trust-level enforcement, retrieval correctness, listen-loop wiring, bootstrap idempotency
 
 **Exit**: ask agent about yourself across a restart, get correct answer. Tests green.
 
@@ -61,6 +62,23 @@ Each phase has explicit exit criteria and tests. Do not advance until criteria m
 - [ ] Weekly self-edit proposal workflow (Telegram approval)
 - [ ] Protected-files manifest + hash check in bridge
 - [ ] Tests: proposed-diff dry-run, protected-file refusal
+
+### Phase 5 — Evolver / self-edit progress
+
+| Capability | Status | Notes |
+|---|---|---|
+| Issue discovery (self-review heartbeat) | ✅ shipped | `skills/self_review.py`; daily 8am ET; files to Notion; `/v1/audit/recent` bridge endpoint |
+| Code-proposal-from-issue | ✅ partial | `skills/improve.py`; picks top P0-P2 issue, calls Claude (tg-dev- tools), proposes unified diff |
+| verify_diff gate | ✅ shipped | Protected-file check, secret regex, syntax, intent-match |
+| verify_tests gate | ✅ shipped | pytest runner, pass/fail counts, failure snippet capture |
+| Commit + branch | ✅ partial | Creates `claude/improve-<id>-<sha>` branch, commits with structured message |
+| Auto-push + draft PR | 🚧 optional | Gated by `IMPROVE_AUTO_PUSH=1` env var; requires deploy key + `gh` CLI on host |
+| Telegram approval digest | ✅ shipped | Digest with `/yes <id>` / `/no <id>` instructions posted after each run |
+| /yes resolution path | ✅ partial | `handle_yes_resolution()` marks Notion resolved; wiring to Telegram gateway is ⬜ (gateway is protected) |
+| /no rejection path | ✅ partial | `handle_no_rejection()` marks Notion blocked; same wiring caveat |
+| Auto-merge | ⬜ will not implement | By design — Nathan merges manually, agent never auto-merges to main |
+| Protected-files manifest + hash check | ✅ shipped | `safety/protected-files.txt`; enforced in `verify_diff` + bridge manifest check |
+| Telegram gateway command dispatch (/yes, /no) | ⬜ pending | `telegram_gateway.py` is a protected file — needs human edit to wire the handlers |
 
 **Exit**: first self-edit proposed, approved, merged, observed behavior change. Tests green.
 

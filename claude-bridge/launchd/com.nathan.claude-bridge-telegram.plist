@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Telegram-attached variant of the bridge launchd service.
+  Runs `python -m bridge.runtime` instead of `bridge.main` so that
+  TelegramGateway is wired before uvicorn starts accepting requests.
+
+  IMPORTANT: do NOT load this and the headless plist simultaneously —
+  only one process can bind /tmp/claude-bridge.sock.
+
+  Deploy:
+    cp com.nathan.claude-bridge-telegram.plist ~/Library/LaunchAgents/
+
+  Swap from headless to telegram:
+    launchctl unload ~/Library/LaunchAgents/com.nathan.claude-bridge.plist
+    launchctl load   ~/Library/LaunchAgents/com.nathan.claude-bridge-telegram.plist
+
+  Unload:
+    launchctl unload ~/Library/LaunchAgents/com.nathan.claude-bridge-telegram.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.nathan.claude-bridge-telegram</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/nathan_mini/claude/nathan_harness/projects/personal_agent/Coding_loop/claude-bridge/.venv/bin/python</string>
+        <string>-m</string>
+        <string>bridge.runtime</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/nathan_mini/claude/nathan_harness/projects/personal_agent/Coding_loop/claude-bridge</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>BRIDGE_CONFIG</key>
+        <string>/Users/nathan_mini/claude/nathan_harness/projects/personal_agent/Coding_loop/claude-bridge/config.toml</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+        <key>PATH</key>
+        <string>/Users/nathan_mini/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/nathan_mini/Library/Logs/claude-bridge.out.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/nathan_mini/Library/Logs/claude-bridge.err.log</string>
+
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>

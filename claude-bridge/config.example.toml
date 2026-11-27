@@ -22,3 +22,41 @@ mode = "polling"
 [budget]
 # These override safety/budget.yaml for development; in production, the YAML wins.
 # Leaving empty here = use YAML.
+
+# ---------------------------------------------------------------------------
+# [twilio] — OPTIONAL, opt-in voice gateway (Phase 4.5 / Phase 6 addon)
+# ---------------------------------------------------------------------------
+# Remove the leading '#' from every line in this section to enable Twilio voice.
+# The gateway is completely inert when this section is absent — nothing is loaded,
+# no routes are registered, no Twilio SDK is imported.
+#
+# Prerequisites:
+#   1. pip install 'claude-bridge[voice]'   (adds twilio>=9.0)
+#   2. A public HTTPS URL pointing at the bridge (ngrok for dev, Cloudflare Tunnel
+#      or Fly.io for prod). Set as public_webhook_base below.
+#   3. In your Twilio console, set the Voice webhook for your number to:
+#        https://<your-domain>/twilio/voice/inbound   (HTTP POST)
+#   4. Wire the router into main.py — see the comment at the top of twilio_gateway.py.
+#
+# SECURITY: auth_token is a secret. Never commit config.toml. Never pass it to
+# the container. The bridge reads it here and holds it host-side only.
+#
+# [twilio]
+# # Twilio Account SID (starts with "AC…"). From console.twilio.com.
+# account_sid = "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+#
+# # Twilio Auth Token. From console.twilio.com. Treat like a password.
+# auth_token = "your_auth_token_here"
+#
+# # The Twilio phone number you purchased, in E.164 format.
+# phone_number_e164 = "+14155550000"
+#
+# # E.164 phone numbers allowed to call IN to the agent. Usually just your mobile.
+# # Bridge silently hangs up on any caller not in this list.
+# allowed_caller_ids = ["+14155559999"]
+#
+# # Public HTTPS base URL the bridge is reachable at from the internet.
+# # Twilio will POST webhooks to <public_webhook_base>/twilio/voice/inbound etc.
+# # For dev: run `ngrok http 8000` and paste the https URL here.
+# # For prod: use a Cloudflare Tunnel or Fly.io proxy pointing at the bridge port.
+# public_webhook_base = "https://your-tunnel.example.com"

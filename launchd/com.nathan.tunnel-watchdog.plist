@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Tunnel watchdog: every 5 minutes, health-check the TryCloudflare URL
+  recorded in .env. If unreachable, rotate the tunnel + auto-update .env
+  + re-point Twilio webhooks + restart bridge.
+
+  Deploy: copy to ~/Library/LaunchAgents/ then `launchctl load` it.
+  Logs:   ~/Library/Logs/tunnel-watchdog.{out,err}.log
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.nathan.tunnel-watchdog</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/nathan_mini/claude/nathan_harness/projects/personal_agent/Coding_loop/scripts/tunnel-watchdog.sh</string>
+    </array>
+
+    <key>StartInterval</key>
+    <integer>300</integer>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/nathan_mini/Library/Logs/tunnel-watchdog.out.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/nathan_mini/Library/Logs/tunnel-watchdog.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/nathan_mini/.orbstack/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>
